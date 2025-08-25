@@ -1,0 +1,1926 @@
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ระบบจดรายรับ-รายจ่าย | Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+      rel="stylesheet"
+    />
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap");
+
+      * {
+        font-family: "Kanit", sans-serif;
+      }
+
+      .animated-bg {
+        background: linear-gradient(-45deg, #ffffff, #f8fafc, #e2e8f0, #f1f5f9);
+        background-size: 400% 400%;
+        animation: gradientShift 15s ease infinite;
+      }
+
+      @keyframes gradientShift {
+        0% {
+          background-position: 0% 50%;
+        }
+        50% {
+          background-position: 100% 50%;
+        }
+        100% {
+          background-position: 0% 50%;
+        }
+      }
+
+      .wave-bg {
+        position: relative;
+        overflow: hidden;
+      }
+
+      .wave-bg::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 200%;
+        height: 100%;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          rgba(239, 68, 68, 0.1),
+          transparent
+        );
+        animation: wave 3s linear infinite;
+      }
+
+      @keyframes wave {
+        0% {
+          left: -100%;
+        }
+        100% {
+          left: 100%;
+        }
+      }
+
+      .gradient-red {
+        background: linear-gradient(135deg, #ef4444, #dc2626, #b91c1c);
+      }
+
+      .gradient-green {
+        background: linear-gradient(135deg, #10b981, #059669, #047857);
+      }
+
+      .glass-effect {
+        background: rgba(255, 255, 255, 0.25);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+      }
+
+      .loading-spinner {
+        border: 4px solid #f3f4f6;
+        border-top: 4px solid #ef4444;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      .slide-in {
+        animation: slideIn 0.5s ease-out;
+      }
+
+      @keyframes slideIn {
+        from {
+          transform: translateX(-100%);
+          opacity: 0;
+        }
+        to {
+          transform: translateX(0);
+          opacity: 1;
+        }
+      }
+
+      .fade-in {
+        animation: fadeIn 0.5s ease-out;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .hover-scale {
+        transition: transform 0.3s ease;
+      }
+
+      .hover-scale:hover {
+        transform: scale(1.05);
+      }
+
+      .notification {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 1000;
+        transform: translateX(400px);
+        transition: transform 0.3s ease;
+      }
+
+      .notification.show {
+        transform: translateX(0);
+      }
+
+      .sidebar-item {
+        transition: all 0.3s ease;
+      }
+
+      .sidebar-item:hover {
+        background: linear-gradient(
+          135deg,
+          rgba(239, 68, 68, 0.1),
+          rgba(220, 38, 38, 0.1)
+        );
+        transform: translateX(5px);
+      }
+
+      .sidebar-item.active {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        color: white;
+      }
+
+      /* Mobile optimizations */
+      .mobile-sidebar {
+        position: fixed;
+        left: -100%;
+        top: 0;
+        height: 100vh;
+        transition: left 0.3s ease;
+        z-index: 50;
+      }
+
+      .mobile-sidebar.open {
+        left: 0;
+      }
+
+      .mobile-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 40;
+        opacity: 0;
+        visibility: hidden;
+        transition: all 0.3s ease;
+      }
+
+      .mobile-overlay.show {
+        opacity: 1;
+        visibility: visible;
+      }
+
+      /* Table optimizations */
+      .transaction-item {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid #e5e7eb;
+        border-radius: 0.5rem;
+        padding: 1rem;
+        margin-bottom: 0.75rem;
+        background: white;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+
+      .transaction-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.5rem;
+      }
+
+      .transaction-details {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+        color: #6b7280;
+        font-size: 0.875rem;
+      }
+
+      /* Responsive breakpoints */
+      @media (max-width: 768px) {
+        .notification {
+          right: 10px;
+          top: 10px;
+          left: 10px;
+          transform: translateY(-100px);
+        }
+
+        .notification.show {
+          transform: translateY(0);
+        }
+      }
+
+      /* Virtual scrolling */
+      .virtual-list {
+        height: 400px;
+        overflow-y: auto;
+      }
+
+      .virtual-item {
+        min-height: 80px;
+      }
+
+      /* Chart container responsive */
+      .chart-container {
+        position: relative;
+        height: 300px;
+        width: 100%;
+      }
+
+      /* Edit Modal Styles */
+      .edit-type-option {
+        transition: all 0.3s ease;
+        cursor: pointer;
+      }
+
+      .edit-type-option:hover {
+        transform: scale(1.02);
+      }
+
+      .edit-type-option.active-income {
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+      }
+
+      .edit-type-option.active-expense {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        color: white;
+      }
+
+      @media (max-width: 640px) {
+        .chart-container {
+          height: 250px;
+        }
+      }
+    </style>
+  </head>
+  <body class="animated-bg min-h-screen">
+    <!-- Loading Screen -->
+    <div
+      id="loadingScreen"
+      class="fixed inset-0 bg-white z-50 flex items-center justify-center"
+    >
+      <div class="text-center">
+        <div class="loading-spinner mx-auto mb-4"></div>
+        <h2 class="text-2xl font-semibold text-gray-700">กำลังโหลด...</h2>
+        <p class="text-gray-500">กรุณารอสักครู่</p>
+      </div>
+    </div>
+
+    <!-- Mobile Overlay -->
+    <div
+      id="mobileOverlay"
+      class="mobile-overlay md:hidden"
+      onclick="closeMobileSidebar()"
+    ></div>
+
+    <!-- Notification -->
+    <div id="notification" class="notification">
+      <div
+        class="bg-white rounded-lg shadow-lg p-4 border-l-4 border-green-500"
+      >
+        <div class="flex items-center">
+          <i class="fas fa-check-circle text-green-500 mr-3"></i>
+          <div class="flex-1">
+            <h4 class="font-semibold text-gray-800" id="notificationTitle">
+              สำเร็จ!
+            </h4>
+            <p class="text-gray-600 text-sm" id="notificationMessage">
+              ดำเนินการเสร็จสิ้น
+            </p>
+          </div>
+          <button
+            onclick="hideNotification()"
+            class="ml-4 text-gray-400 hover:text-gray-600"
+          >
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div
+      id="editModal"
+      class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden"
+    >
+      <div
+        class="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
+      >
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-6">
+            <h3 class="text-xl font-bold text-gray-800">แก้ไขรายการ</h3>
+            <button
+              onclick="closeEditModal()"
+              class="text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              <i class="fas fa-times text-xl"></i>
+            </button>
+          </div>
+
+          <form id="editTransactionForm" class="space-y-4">
+            <div>
+              <label class="block text-gray-700 font-semibold mb-3"
+                >ประเภทรายการ</label
+              >
+              <div class="grid grid-cols-2 gap-3">
+                <label class="flex items-center cursor-pointer">
+                  <input
+                    type="radio"
+                    name="editType"
+                    value="income"
+                    class="sr-only"
+                    onchange="updateEditTypeSelection(this)"
+                  />
+                  <div
+                    class="edit-type-option bg-gray-200 text-gray-700 px-4 py-3 rounded-lg flex items-center justify-center w-full transition-all hover:bg-gray-300"
+                  >
+                    <i class="fas fa-plus-circle mr-2"></i>
+                    <span class="text-sm font-medium">รายรับ</span>
+                  </div>
+                </label>
+                <label class="flex items-center cursor-pointer">
+                  <input
+                    type="radio"
+                    name="editType"
+                    value="expense"
+                    class="sr-only"
+                    onchange="updateEditTypeSelection(this)"
+                  />
+                  <div
+                    class="edit-type-option bg-gray-200 text-gray-700 px-4 py-3 rounded-lg flex items-center justify-center w-full transition-all hover:bg-gray-300"
+                  >
+                    <i class="fas fa-minus-circle mr-2"></i>
+                    <span class="text-sm font-medium">รายจ่าย</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label
+                for="editTitle"
+                class="block text-gray-700 font-semibold mb-2"
+                >รายละเอียด</label
+              >
+              <input
+                type="text"
+                id="editTitle"
+                name="editTitle"
+                required
+                placeholder="ระบุรายละเอียด..."
+                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
+              />
+            </div>
+
+            <div>
+              <label
+                for="editAmount"
+                class="block text-gray-700 font-semibold mb-2"
+                >จำนวนเงิน (บาท)</label
+              >
+              <input
+                type="number"
+                id="editAmount"
+                name="editAmount"
+                required
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
+              />
+            </div>
+
+            <div>
+              <label
+                for="editDate"
+                class="block text-gray-700 font-semibold mb-2"
+                >วันที่</label
+              >
+              <input
+                type="date"
+                id="editDate"
+                name="editDate"
+                required
+                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
+              />
+            </div>
+
+            <div class="flex space-x-3 pt-4">
+              <button
+                type="button"
+                onclick="closeEditModal()"
+                class="flex-1 bg-gray-300 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-400 transition-colors"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                class="flex-1 gradient-red text-white py-3 rounded-lg font-semibold hover:shadow-lg transition-all duration-300"
+              >
+                <i class="fas fa-save mr-2"></i>
+                บันทึกการแก้ไข
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex min-h-screen">
+      <!-- Sidebar -->
+      <div
+        id="sidebar"
+        class="w-64 glass-effect shadow-xl slide-in mobile-sidebar md:relative md:left-0"
+      >
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center">
+              <div
+                class="w-10 h-10 gradient-red rounded-lg flex items-center justify-center mr-3"
+              >
+                <i class="fas fa-wallet text-white"></i>
+              </div>
+              <div>
+                <h1 class="text-xl font-bold text-gray-800">Expense</h1>
+                <p class="text-sm text-gray-600">Tracker</p>
+              </div>
+            </div>
+            <button
+              onclick="closeMobileSidebar()"
+              class="md:hidden text-gray-600"
+            >
+              <i class="fas fa-times text-xl"></i>
+            </button>
+          </div>
+
+          <nav class="space-y-2">
+            <a
+              href="#"
+              onclick="showPage('dashboard')"
+              class="sidebar-item active flex items-center p-3 rounded-lg"
+            >
+              <i class="fas fa-chart-pie mr-3"></i>
+              <span>แดชบอร์ด</span>
+            </a>
+            <a
+              href="#"
+              onclick="showPage('add-transaction')"
+              class="sidebar-item flex items-center p-3 rounded-lg text-gray-700"
+            >
+              <i class="fas fa-plus-circle mr-3"></i>
+              <span>เพิ่มรายการ</span>
+            </a>
+            <a
+              href="#"
+              onclick="showPage('transactions')"
+              class="sidebar-item flex items-center p-3 rounded-lg text-gray-700"
+            >
+              <i class="fas fa-list mr-3"></i>
+              <span>รายการทั้งหมด</span>
+            </a>
+            <a
+              href="#"
+              onclick="showPage('report')"
+              class="sidebar-item flex items-center p-3 rounded-lg text-gray-700"
+            >
+              <i class="fas fa-chart-bar mr-3"></i>
+              <span>รายงาน</span>
+            </a>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Main Content -->
+      <div class="flex-1 p-4 md:p-8">
+        <!-- Mobile Header -->
+        <div
+          class="md:hidden flex items-center justify-between mb-6 glass-effect p-4 rounded-lg"
+        >
+          <button onclick="openMobileSidebar()" class="text-gray-600">
+            <i class="fas fa-bars text-xl"></i>
+          </button>
+          <h1 class="text-lg font-bold text-gray-800">Expense Tracker</h1>
+          <div class="w-6"></div>
+        </div>
+
+        <!-- Dashboard Page -->
+        <div id="dashboard" class="page fade-in">
+          <div class="mb-6 md:mb-8">
+            <h2 class="text-2xl md:text-3xl font-bold text-gray-800 mb-2">
+              แดชบอร์ด
+            </h2>
+            <p class="text-gray-600">ภาพรวมรายรับ-รายจ่าย</p>
+          </div>
+
+          <!-- Summary Cards -->
+          <div
+            class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 mb-6 md:mb-8"
+          >
+            <div class="glass-effect rounded-xl p-4 md:p-6 wave-bg hover-scale">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-gray-600 text-sm">รายรับทั้งหมด</p>
+                  <p
+                    class="text-xl md:text-2xl font-bold text-green-600"
+                    id="totalIncome"
+                  >
+                    ฿0
+                  </p>
+                </div>
+                <div
+                  class="w-10 h-10 md:w-12 md:h-12 gradient-green rounded-lg flex items-center justify-center"
+                >
+                  <i class="fas fa-arrow-up text-white"></i>
+                </div>
+              </div>
+            </div>
+
+            <div class="glass-effect rounded-xl p-4 md:p-6 wave-bg hover-scale">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-gray-600 text-sm">รายจ่ายทั้งหมด</p>
+                  <p
+                    class="text-xl md:text-2xl font-bold text-red-600"
+                    id="totalExpense"
+                  >
+                    ฿0
+                  </p>
+                </div>
+                <div
+                  class="w-10 h-10 md:w-12 md:h-12 gradient-red rounded-lg flex items-center justify-center"
+                >
+                  <i class="fas fa-arrow-down text-white"></i>
+                </div>
+              </div>
+            </div>
+
+            <div class="glass-effect rounded-xl p-4 md:p-6 wave-bg hover-scale">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-gray-600 text-sm">ยอดคงเหลือ</p>
+                  <p
+                    class="text-xl md:text-2xl font-bold text-blue-600"
+                    id="balance"
+                  >
+                    ฿0
+                  </p>
+                </div>
+                <div
+                  class="w-10 h-10 md:w-12 md:h-12 bg-blue-500 rounded-lg flex items-center justify-center"
+                >
+                  <i class="fas fa-balance-scale text-white"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Transactions & Chart -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Recent Transactions -->
+            <div class="glass-effect rounded-xl p-4 md:p-6">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg md:text-xl font-semibold text-gray-800">
+                  รายการล่าสุด
+                </h3>
+                <button
+                  onclick="showPage('transactions')"
+                  class="text-red-500 hover:text-red-600 text-sm"
+                >
+                  ดูทั้งหมด <i class="fas fa-arrow-right ml-1"></i>
+                </button>
+              </div>
+              <div id="recentTransactions" class="space-y-3">
+                <!-- Recent transactions will be loaded here -->
+              </div>
+            </div>
+
+            <!-- Chart -->
+            <div class="glass-effect rounded-xl p-4 md:p-6">
+              <h3 class="text-lg md:text-xl font-semibold text-gray-800 mb-4">
+                สัดส่วนรายรับ-รายจ่าย
+              </h3>
+              <div class="chart-container">
+                <canvas id="pieChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Add Transaction Page -->
+        <div id="add-transaction" class="page hidden fade-in">
+          <div class="mb-6 md:mb-8">
+            <h2 class="text-2xl md:text-3xl font-bold text-gray-800 mb-2">
+              เพิ่มรายการใหม่
+            </h2>
+            <p class="text-gray-600">บันทึกรายรับหรือรายจ่าย</p>
+          </div>
+
+          <div class="glass-effect rounded-xl p-6 md:p-8 max-w-2xl">
+            <form id="transactionForm" class="space-y-6">
+              <div>
+                <label class="block text-gray-700 font-semibold mb-3"
+                  >ประเภทรายการ</label
+                >
+                <div class="grid grid-cols-2 gap-4">
+                  <label class="flex items-center cursor-pointer">
+                    <input
+                      type="radio"
+                      name="type"
+                      value="income"
+                      class="sr-only"
+                      checked
+                    />
+                    <div
+                      class="type-option gradient-green text-white px-4 md:px-6 py-3 rounded-lg flex items-center justify-center w-full"
+                    >
+                      <i class="fas fa-plus-circle mr-2"></i>
+                      <span class="text-sm md:text-base">รายรับ</span>
+                    </div>
+                  </label>
+                  <label class="flex items-center cursor-pointer">
+                    <input
+                      type="radio"
+                      name="type"
+                      value="expense"
+                      class="sr-only"
+                    />
+                    <div
+                      class="type-option bg-gray-200 text-gray-700 px-4 md:px-6 py-3 rounded-lg flex items-center justify-center w-full"
+                    >
+                      <i class="fas fa-minus-circle mr-2"></i>
+                      <span class="text-sm md:text-base">รายจ่าย</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-gray-700 font-semibold mb-2"
+                  >รายละเอียด</label
+                >
+                <input
+                  type="text"
+                  id="title"
+                  required
+                  class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                />
+              </div>
+
+              <div>
+                <label class="block text-gray-700 font-semibold mb-2"
+                  >จำนวนเงิน (บาท)</label
+                >
+                <input
+                  type="number"
+                  id="amount"
+                  required
+                  min="0"
+                  step="0.01"
+                  class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                />
+              </div>
+
+              <div>
+                <label class="block text-gray-700 font-semibold mb-2"
+                  >วันที่</label
+                >
+                <input
+                  type="date"
+                  id="date"
+                  required
+                  class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                />
+              </div>
+
+              <button
+                type="submit"
+                class="w-full gradient-red text-white py-3 rounded-lg font-semibold hover:shadow-lg transition-all duration-300"
+              >
+                <i class="fas fa-save mr-2"></i>
+                บันทึกรายการ
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Transactions List Page -->
+        <div id="transactions" class="page hidden fade-in">
+          <div class="mb-6 md:mb-8">
+            <h2 class="text-2xl md:text-3xl font-bold text-gray-800 mb-2">
+              รายการทั้งหมด
+            </h2>
+            <p class="text-gray-600">ประวัติรายรับ-รายจ่าย</p>
+          </div>
+
+          <!-- Filter Controls -->
+          <div class="glass-effect rounded-xl p-4 mb-6">
+            <div class="flex flex-col md:flex-row gap-4">
+              <div class="flex-1">
+                <input
+                  type="text"
+                  id="searchFilter"
+                  placeholder="ค้นหารายการ..."
+                  class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500"
+                />
+              </div>
+              <div>
+                <select
+                  id="typeFilter"
+                  class="w-full md:w-auto p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500"
+                >
+                  <option value="">ทุกประเภท</option>
+                  <option value="income">รายรับ</option>
+                  <option value="expense">รายจ่าย</option>
+                </select>
+              </div>
+              <div>
+                <button
+                  onclick="loadTransactionsList()"
+                  class="w-full md:w-auto px-4 py-3 gradient-red text-white rounded-lg"
+                >
+                  <i class="fas fa-search mr-2"></i>ค้นหา
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-effect rounded-xl p-4 md:p-6">
+            <!-- Desktop Table View -->
+            <div class="hidden md:block overflow-x-auto">
+              <table class="w-full">
+                <thead>
+                  <tr class="border-b border-gray-200">
+                    <th class="text-left py-3 px-4 font-semibold text-gray-700">
+                      ประเภท
+                    </th>
+                    <th class="text-left py-3 px-4 font-semibold text-gray-700">
+                      รายละเอียด
+                    </th>
+                    <th class="text-left py-3 px-4 font-semibold text-gray-700">
+                      จำนวนเงิน
+                    </th>
+                    <th class="text-left py-3 px-4 font-semibold text-gray-700">
+                      วันที่
+                    </th>
+                    <th class="text-left py-3 px-4 font-semibold text-gray-700">
+                      จัดการ
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="transactionsTable">
+                  <!-- Transactions table will be loaded here -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Mobile List View -->
+            <div class="md:hidden">
+              <div id="transactionsList" class="space-y-3">
+                <!-- Transactions cards will be loaded here -->
+              </div>
+            </div>
+
+            <!-- Pagination -->
+            <div
+              id="pagination"
+              class="flex justify-center items-center space-x-2 mt-6"
+            >
+              <!-- Pagination will be loaded here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Report Page -->
+        <div id="report" class="page hidden fade-in">
+          <div class="mb-6 md:mb-8">
+            <h2 class="text-2xl md:text-3xl font-bold text-gray-800 mb-2">
+              รายงาน
+            </h2>
+            <p class="text-gray-600">สรุปรายรับ-รายจ่ายตามช่วงเวลา</p>
+          </div>
+
+          <div class="glass-effect rounded-xl p-4 md:p-6 mb-6">
+            <div
+              class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
+            >
+              <div>
+                <label class="block text-gray-700 font-semibold mb-2"
+                  >จากวันที่</label
+                >
+                <input
+                  type="date"
+                  id="startDate"
+                  class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500"
+                />
+              </div>
+              <div>
+                <label class="block text-gray-700 font-semibold mb-2"
+                  >ถึงวันที่</label
+                >
+                <input
+                  type="date"
+                  id="endDate"
+                  class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500"
+                />
+              </div>
+              <div class="md:col-span-2">
+                <button
+                  onclick="generateReport()"
+                  class="w-full gradient-red text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg"
+                >
+                  <i class="fas fa-search mr-2"></i>
+                  สร้างรายงาน
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="glass-effect rounded-xl p-4 md:p-6">
+              <h3 class="text-lg md:text-xl font-semibold text-gray-800 mb-4">
+                สรุปตัวเลข
+              </h3>
+              <div id="reportSummary" class="space-y-4">
+                <!-- Report summary will be loaded here -->
+              </div>
+            </div>
+
+            <div class="glass-effect rounded-xl p-4 md:p-6">
+              <h3 class="text-lg md:text-xl font-semibold text-gray-800 mb-4">
+                กราฟแสดงแนวโน้ม
+              </h3>
+              <div class="chart-container">
+                <canvas id="reportChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+      import {
+        getDatabase,
+        ref,
+        push,
+        onValue,
+        remove,
+        update,
+      } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyC1LDslfOG4GyTYl49TBd4N8Ki-pWL4ruY",
+        authDomain: "expense-tracker-webapp-96e67.firebaseapp.com",
+        databaseURL:
+          "https://expense-tracker-webapp-96e67-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "expense-tracker-webapp-96e67",
+        storageBucket: "expense-tracker-webapp-96e67.firebasestorage.app",
+        messagingSenderId: "419150472680",
+        appId: "1:419150472680:web:af5f2ea20cd01b7fbf305d",
+        measurementId: "G-WNTY8WRR2H",
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const database = getDatabase(app);
+      window.database = database;
+      window.dbRef = ref;
+      window.dbPush = push;
+      window.dbOnValue = onValue;
+      window.dbRemove = remove;
+      window.dbUpdate = update;
+
+      // Initialize app after Firebase is loaded
+      setTimeout(() => {
+        document.getElementById("loadingScreen").style.display = "none";
+        loadTransactions();
+        updateDashboard();
+      }, 2000);
+    </script>
+
+    <script>
+      let transactions = [];
+      let filteredTransactions = [];
+      let pieChart = null;
+      let reportChart = null;
+      let currentPage = 1;
+      let editingTransactionId = null;
+      const itemsPerPage = 10;
+
+      // Mobile Sidebar Functions
+      function openMobileSidebar() {
+        document.getElementById("sidebar").classList.add("open");
+        document.getElementById("mobileOverlay").classList.add("show");
+      }
+
+      function closeMobileSidebar() {
+        document.getElementById("sidebar").classList.remove("open");
+        document.getElementById("mobileOverlay").classList.remove("show");
+      }
+
+      // Page Navigation
+      function showPage(pageId) {
+        document.querySelectorAll(".page").forEach((page) => {
+          page.classList.add("hidden");
+        });
+        document.querySelectorAll(".sidebar-item").forEach((item) => {
+          item.classList.remove("active");
+        });
+
+        document.getElementById(pageId).classList.remove("hidden");
+        event.target.closest(".sidebar-item").classList.add("active");
+
+        // Close mobile sidebar after navigation
+        closeMobileSidebar();
+
+        // Refresh data when viewing transactions or dashboard
+        if (pageId === "transactions") {
+          loadTransactionsList();
+        } else if (pageId === "dashboard") {
+          loadRecentTransactions();
+        }
+      }
+
+      // Transaction Type Selection
+      document.addEventListener("DOMContentLoaded", function () {
+        const typeOptions = document.querySelectorAll(".type-option");
+        const radioInputs = document.querySelectorAll('input[name="type"]');
+
+        typeOptions.forEach((option, index) => {
+          option.addEventListener("click", function () {
+            typeOptions.forEach((opt) => {
+              opt.classList.remove(
+                "gradient-green",
+                "gradient-red",
+                "text-white"
+              );
+              opt.classList.add("bg-gray-200", "text-gray-700");
+            });
+
+            if (radioInputs[index].value === "income") {
+              option.classList.remove("bg-gray-200", "text-gray-700");
+              option.classList.add("gradient-green", "text-white");
+            } else {
+              option.classList.remove("bg-gray-200", "text-gray-700");
+              option.classList.add("gradient-red", "text-white");
+            }
+
+            radioInputs[index].checked = true;
+          });
+        });
+
+        // Set today's date as default
+        document.getElementById("date").valueAsDate = new Date();
+        document.getElementById("startDate").valueAsDate = new Date(
+          new Date().getFullYear(),
+          new Date().getMonth(),
+          1
+        );
+        document.getElementById("endDate").valueAsDate = new Date();
+
+        // Add event listeners for filters
+        document
+          .getElementById("searchFilter")
+          .addEventListener("input", debounce(loadTransactionsList, 300));
+        document
+          .getElementById("typeFilter")
+          .addEventListener("change", loadTransactionsList);
+
+        // Setup edit modal type selection
+        setupEditModalTypeSelection();
+      });
+
+      // Setup Edit Modal Type Selection
+      function setupEditModalTypeSelection() {
+        const editTypeOptions = document.querySelectorAll(".edit-type-option");
+        const editRadioInputs = document.querySelectorAll(
+          'input[name="editType"]'
+        );
+
+        editTypeOptions.forEach((option, index) => {
+          option.addEventListener("click", function () {
+            editTypeOptions.forEach((opt) => {
+              opt.classList.remove("active-income", "active-expense");
+              opt.classList.add("bg-gray-200", "text-gray-700");
+            });
+
+            if (editRadioInputs[index].value === "income") {
+              option.classList.remove("bg-gray-200", "text-gray-700");
+              option.classList.add("active-income");
+            } else {
+              option.classList.remove("bg-gray-200", "text-gray-700");
+              option.classList.add("active-expense");
+            }
+
+            editRadioInputs[index].checked = true;
+          });
+        });
+      }
+
+      // Debounce function for search
+      function debounce(func, wait) {
+        let timeout;
+        return function executedFunction(...args) {
+          const later = () => {
+            clearTimeout(timeout);
+            func(...args);
+          };
+          clearTimeout(timeout);
+          timeout = setTimeout(later, wait);
+        };
+      }
+
+      // Form Submission
+      document
+        .getElementById("transactionForm")
+        .addEventListener("submit", async function (e) {
+          e.preventDefault();
+
+          const type = document.querySelector(
+            'input[name="type"]:checked'
+          ).value;
+          const title = document.getElementById("title").value;
+          const amount = parseFloat(document.getElementById("amount").value);
+          const date = document.getElementById("date").value;
+
+          const transaction = {
+            type: type,
+            title: title,
+            amount: amount,
+            date: date,
+            timestamp: Date.now(),
+          };
+
+          try {
+            await window.dbPush(
+              window.dbRef(window.database, "transactions"),
+              transaction
+            );
+            showNotification("สำเร็จ!", "บันทึกรายการเรียบร้อยแล้ว", "success");
+            document.getElementById("transactionForm").reset();
+            document.getElementById("date").valueAsDate = new Date();
+
+            // Reset type selection
+            document.querySelectorAll(".type-option").forEach((opt) => {
+              opt.classList.remove(
+                "gradient-green",
+                "gradient-red",
+                "text-white"
+              );
+              opt.classList.add("bg-gray-200", "text-gray-700");
+            });
+            document
+              .querySelector(".type-option")
+              .classList.remove("bg-gray-200", "text-gray-700");
+            document
+              .querySelector(".type-option")
+              .classList.add("gradient-green", "text-white");
+            document.querySelector('input[name="type"]').checked = true;
+          } catch (error) {
+            showNotification(
+              "เกิดข้อผิดพลาด!",
+              "ไม่สามารถบันทึกรายการได้",
+              "error"
+            );
+          }
+        });
+
+      // Load Transactions from Firebase
+      function loadTransactions() {
+        const transactionsRef = window.dbRef(window.database, "transactions");
+        window.dbOnValue(transactionsRef, (snapshot) => {
+          transactions = [];
+          if (snapshot.exists()) {
+            snapshot.forEach((childSnapshot) => {
+              transactions.push({
+                id: childSnapshot.key,
+                ...childSnapshot.val(),
+              });
+            });
+          }
+          transactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+          filteredTransactions = [...transactions];
+          loadTransactionsList();
+          updateDashboard();
+          loadRecentTransactions();
+        });
+      }
+
+      // Load Recent Transactions for Dashboard
+      function loadRecentTransactions() {
+        const recentContainer = document.getElementById("recentTransactions");
+        const recentTransactions = transactions.slice(0, 5);
+
+        if (recentTransactions.length === 0) {
+          recentContainer.innerHTML =
+            '<p class="text-gray-500 text-center py-4">ยังไม่มีรายการ</p>';
+          return;
+        }
+
+        recentContainer.innerHTML = recentTransactions
+          .map((transaction) => {
+            const typeColor =
+              transaction.type === "income" ? "text-green-600" : "text-red-600";
+            const typeIcon =
+              transaction.type === "income" ? "fa-arrow-up" : "fa-arrow-down";
+            const amountPrefix = transaction.type === "income" ? "+" : "-";
+
+            return `
+                    <div class="flex items-center justify-between p-3 bg-white rounded-lg border">
+                        <div class="flex items-center">
+                            <div class="w-8 h-8 ${
+                              transaction.type === "income"
+                                ? "bg-green-100"
+                                : "bg-red-100"
+                            } rounded-full flex items-center justify-center mr-3">
+                                <i class="fas ${typeIcon} ${typeColor} text-xs"></i>
+                            </div>
+                            <div>
+                                <p class="font-semibold text-gray-800 text-sm">${
+                                  transaction.title
+                                }</p>
+                                <p class="text-gray-500 text-xs">${new Date(
+                                  transaction.date
+                                ).toLocaleDateString("th-TH")}</p>
+                            </div>
+                        </div>
+                        <span class="font-bold ${typeColor}">${amountPrefix}฿${transaction.amount.toLocaleString()}</span>
+                    </div>
+                `;
+          })
+          .join("");
+      }
+
+      // Load Transactions List with Pagination and Filtering
+      function loadTransactionsList() {
+        const searchTerm =
+          document.getElementById("searchFilter")?.value.toLowerCase() || "";
+        const typeFilter = document.getElementById("typeFilter")?.value || "";
+
+        // Apply filters
+        filteredTransactions = transactions.filter((transaction) => {
+          const matchesSearch = transaction.title
+            .toLowerCase()
+            .includes(searchTerm);
+          const matchesType =
+            typeFilter === "" || transaction.type === typeFilter;
+          return matchesSearch && matchesType;
+        });
+
+        // Reset to first page when filtering
+        currentPage = 1;
+        renderTransactionsList();
+        renderPagination();
+      }
+
+      // Render Transactions List
+      function renderTransactionsList() {
+        const startIndex = (currentPage - 1) * itemsPerPage;
+        const endIndex = startIndex + itemsPerPage;
+        const pageTransactions = filteredTransactions.slice(
+          startIndex,
+          endIndex
+        );
+
+        // Desktop table view
+        const tableBody = document.getElementById("transactionsTable");
+        if (tableBody) {
+          tableBody.innerHTML = "";
+
+          pageTransactions.forEach((transaction) => {
+            const row = document.createElement("tr");
+            row.className = "border-b border-gray-100 hover:bg-gray-50";
+
+            const typeColor =
+              transaction.type === "income" ? "text-green-600" : "text-red-600";
+            const typeIcon =
+              transaction.type === "income" ? "fa-arrow-up" : "fa-arrow-down";
+            const typeText =
+              transaction.type === "income" ? "รายรับ" : "รายจ่าย";
+            const amountPrefix = transaction.type === "income" ? "+" : "-";
+
+            row.innerHTML = `
+                        <td class="py-3 px-4">
+                            <span class="${typeColor} font-semibold">
+                                <i class="fas ${typeIcon} mr-2"></i>${typeText}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4">${transaction.title}</td>
+                        <td class="py-3 px-4 font-semibold ${typeColor}">
+                            ${amountPrefix}฿${transaction.amount.toLocaleString()}
+                        </td>
+                        <td class="py-3 px-4">${new Date(
+                          transaction.date
+                        ).toLocaleDateString("th-TH")}</td>
+                        <td class="py-3 px-4">
+                            <div class="flex space-x-2">
+                                <button onclick="editTransaction('${
+                                  transaction.id
+                                }')" class="text-blue-500 hover:text-blue-700 p-2 rounded transition-colors" title="แก้ไข">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button onclick="deleteTransaction('${
+                                  transaction.id
+                                }')" class="text-red-500 hover:text-red-700 p-2 rounded transition-colors" title="ลบ">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+            tableBody.appendChild(row);
+          });
+        }
+
+        // Mobile list view
+        const mobileList = document.getElementById("transactionsList");
+        if (mobileList) {
+          if (pageTransactions.length === 0) {
+            mobileList.innerHTML =
+              '<p class="text-gray-500 text-center py-8">ไม่พบรายการที่ตรงกับการค้นหา</p>';
+            return;
+          }
+
+          mobileList.innerHTML = pageTransactions
+            .map((transaction) => {
+              const typeColor =
+                transaction.type === "income"
+                  ? "text-green-600"
+                  : "text-red-600";
+              const typeIcon =
+                transaction.type === "income" ? "fa-arrow-up" : "fa-arrow-down";
+              const typeText =
+                transaction.type === "income" ? "รายรับ" : "รายจ่าย";
+              const amountPrefix = transaction.type === "income" ? "+" : "-";
+
+              return `
+                        <div class="transaction-item">
+                            <div class="transaction-header">
+                                <div class="flex items-center">
+                                    <div class="w-10 h-10 ${
+                                      transaction.type === "income"
+                                        ? "bg-green-100"
+                                        : "bg-red-100"
+                                    } rounded-lg flex items-center justify-center mr-3">
+                                        <i class="fas ${typeIcon} ${typeColor}"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-semibold text-gray-800">${
+                                          transaction.title
+                                        }</h4>
+                                        <p class="text-sm ${typeColor}">${typeText}</p>
+                                    </div>
+                                </div>
+                                <div class="flex space-x-2">
+                                    <button onclick="editTransaction('${
+                                      transaction.id
+                                    }')" class="text-blue-500 hover:text-blue-700 p-2 rounded transition-colors" title="แก้ไข">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button onclick="deleteTransaction('${
+                                      transaction.id
+                                    }')" class="text-red-500 hover:text-red-700 p-2 rounded transition-colors" title="ลบ">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="transaction-details">
+                                <div>
+                                    <span class="text-gray-600">จำนวนเงิน:</span>
+                                    <span class="font-bold ${typeColor} ml-2">${amountPrefix}฿${transaction.amount.toLocaleString()}</span>
+                                </div>
+                                <div>
+                                    <span class="text-gray-600">วันที่:</span>
+                                    <span class="ml-2">${new Date(
+                                      transaction.date
+                                    ).toLocaleDateString("th-TH")}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+            })
+            .join("");
+        }
+      }
+
+      // Render Pagination
+      function renderPagination() {
+        const totalPages = Math.ceil(
+          filteredTransactions.length / itemsPerPage
+        );
+        const paginationContainer = document.getElementById("pagination");
+
+        if (!paginationContainer || totalPages <= 1) {
+          if (paginationContainer) paginationContainer.innerHTML = "";
+          return;
+        }
+
+        let paginationHTML = "";
+
+        // Previous button
+        if (currentPage > 1) {
+          paginationHTML += `
+                    <button onclick="changePage(${currentPage - 1})" 
+                            class="px-3 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                `;
+        }
+
+        // Page numbers
+        const startPage = Math.max(1, currentPage - 2);
+        const endPage = Math.min(totalPages, currentPage + 2);
+
+        if (startPage > 1) {
+          paginationHTML += `
+                    <button onclick="changePage(1)" class="px-3 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">1</button>
+                `;
+          if (startPage > 2) {
+            paginationHTML += '<span class="px-2 text-gray-400">...</span>';
+          }
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+          const isActive = i === currentPage;
+          paginationHTML += `
+                    <button onclick="changePage(${i})" 
+                            class="px-3 py-2 rounded-lg border ${
+                              isActive
+                                ? "bg-red-500 text-white border-red-500"
+                                : "border-gray-300 text-gray-600 hover:bg-gray-50"
+                            }">
+                        ${i}
+                    </button>
+                `;
+        }
+
+        if (endPage < totalPages) {
+          if (endPage < totalPages - 1) {
+            paginationHTML += '<span class="px-2 text-gray-400">...</span>';
+          }
+          paginationHTML += `
+                    <button onclick="changePage(${totalPages})" class="px-3 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">${totalPages}</button>
+                `;
+        }
+
+        // Next button
+        if (currentPage < totalPages) {
+          paginationHTML += `
+                    <button onclick="changePage(${currentPage + 1})" 
+                            class="px-3 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                `;
+        }
+
+        paginationContainer.innerHTML = paginationHTML;
+      }
+
+      // Change Page
+      function changePage(page) {
+        currentPage = page;
+        renderTransactionsList();
+        renderPagination();
+
+        // Scroll to top of transactions list
+        document
+          .getElementById("transactions")
+          .scrollIntoView({ behavior: "smooth" });
+      }
+
+      // Edit Transaction
+      function editTransaction(id) {
+        const transaction = transactions.find((t) => t.id === id);
+        if (!transaction) {
+          showNotification(
+            "เกิดข้อผิดพลาด!",
+            "ไม่พบรายการที่ต้องการแก้ไข",
+            "error"
+          );
+          return;
+        }
+
+        editingTransactionId = id;
+
+        // Fill form with current data
+        document.getElementById("editTitle").value = transaction.title;
+        document.getElementById("editAmount").value = transaction.amount;
+        document.getElementById("editDate").value = transaction.date;
+
+        // Set transaction type
+        const editTypeOptions = document.querySelectorAll(".edit-type-option");
+        const editRadioInputs = document.querySelectorAll(
+          'input[name="editType"]'
+        );
+
+        editTypeOptions.forEach((opt) => {
+          opt.classList.remove("active-income", "active-expense");
+          opt.classList.add("bg-gray-200", "text-gray-700");
+        });
+
+        editRadioInputs.forEach((input, index) => {
+          if (input.value === transaction.type) {
+            input.checked = true;
+            if (transaction.type === "income") {
+              editTypeOptions[index].classList.remove(
+                "bg-gray-200",
+                "text-gray-700"
+              );
+              editTypeOptions[index].classList.add("active-income");
+            } else {
+              editTypeOptions[index].classList.remove(
+                "bg-gray-200",
+                "text-gray-700"
+              );
+              editTypeOptions[index].classList.add("active-expense");
+            }
+          }
+        });
+
+        // Show modal
+        document.getElementById("editModal").classList.remove("hidden");
+        document.body.style.overflow = "hidden";
+      }
+
+      // Close Edit Modal
+      function closeEditModal() {
+        document.getElementById("editModal").classList.add("hidden");
+        document.body.style.overflow = "auto";
+        editingTransactionId = null;
+
+        // Reset form
+        document.getElementById("editTransactionForm").reset();
+        document.querySelectorAll(".edit-type-option").forEach((opt) => {
+          opt.classList.remove("active-income", "active-expense");
+          opt.classList.add("bg-gray-200", "text-gray-700");
+        });
+      }
+
+      // Edit Form Submission
+      document
+        .getElementById("editTransactionForm")
+        .addEventListener("submit", async function (e) {
+          e.preventDefault();
+
+          if (!editingTransactionId) {
+            showNotification(
+              "เกิดข้อผิดพลาด!",
+              "ไม่สามารถระบุรายการที่ต้องการแก้ไข",
+              "error"
+            );
+            return;
+          }
+
+          const type = document.querySelector(
+            'input[name="editType"]:checked'
+          ).value;
+          const title = document.getElementById("editTitle").value;
+          const amount = parseFloat(
+            document.getElementById("editAmount").value
+          );
+          const date = document.getElementById("editDate").value;
+
+          const updatedTransaction = {
+            type: type,
+            title: title,
+            amount: amount,
+            date: date,
+            timestamp: Date.now(),
+          };
+
+          try {
+            await window.dbUpdate(
+              window.dbRef(
+                window.database,
+                `transactions/${editingTransactionId}`
+              ),
+              updatedTransaction
+            );
+            showNotification("สำเร็จ!", "แก้ไขรายการเรียบร้อยแล้ว", "success");
+            closeEditModal();
+          } catch (error) {
+            console.error("Error updating transaction:", error);
+            showNotification(
+              "เกิดข้อผิดพลาด!",
+              "ไม่สามารถแก้ไขรายการได้",
+              "error"
+            );
+          }
+        });
+
+      // Delete Transaction
+      async function deleteTransaction(id) {
+        if (confirm("คุณต้องการลบรายการนี้หรือไม่?")) {
+          try {
+            await window.dbRemove(
+              window.dbRef(window.database, `transactions/${id}`)
+            );
+            showNotification("สำเร็จ!", "ลบรายการเรียบร้อยแล้ว", "success");
+          } catch (error) {
+            showNotification(
+              "เกิดข้อผิดพลาด!",
+              "ไม่สามารถลบรายการได้",
+              "error"
+            );
+          }
+        }
+      }
+
+      // Update Dashboard
+      function updateDashboard() {
+        const income = transactions
+          .filter((t) => t.type === "income")
+          .reduce((sum, t) => sum + t.amount, 0);
+        const expense = transactions
+          .filter((t) => t.type === "expense")
+          .reduce((sum, t) => sum + t.amount, 0);
+        const balance = income - expense;
+
+        document.getElementById(
+          "totalIncome"
+        ).textContent = `฿${income.toLocaleString()}`;
+        document.getElementById(
+          "totalExpense"
+        ).textContent = `฿${expense.toLocaleString()}`;
+        document.getElementById(
+          "balance"
+        ).textContent = `฿${balance.toLocaleString()}`;
+
+        // Update balance color
+        const balanceElement = document.getElementById("balance");
+        if (balance >= 0) {
+          balanceElement.className =
+            "text-xl md:text-2xl font-bold text-green-600";
+        } else {
+          balanceElement.className =
+            "text-xl md:text-2xl font-bold text-red-600";
+        }
+
+        updatePieChart(income, expense);
+      }
+
+      // Update Pie Chart
+      function updatePieChart(income, expense) {
+        const ctx = document.getElementById("pieChart").getContext("2d");
+
+        if (pieChart) {
+          pieChart.destroy();
+        }
+
+        if (income === 0 && expense === 0) {
+          ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+          ctx.font = "16px Kanit";
+          ctx.fillStyle = "#6b7280";
+          ctx.textAlign = "center";
+          ctx.fillText(
+            "ยังไม่มีข้อมูล",
+            ctx.canvas.width / 2,
+            ctx.canvas.height / 2
+          );
+          return;
+        }
+
+        pieChart = new Chart(ctx, {
+          type: "pie",
+          data: {
+            labels: ["รายรับ", "รายจ่าย"],
+            datasets: [
+              {
+                data: [income, expense],
+                backgroundColor: ["#10b981", "#ef4444"],
+                borderWidth: 2,
+                borderColor: "#ffffff",
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: "bottom",
+                labels: {
+                  padding: 20,
+                  usePointStyle: true,
+                  font: {
+                    family: "Kanit",
+                    size: 14,
+                  },
+                },
+              },
+              tooltip: {
+                callbacks: {
+                  label: function (context) {
+                    const label = context.label || "";
+                    const value = context.parsed || 0;
+                    const percentage = (
+                      (value / (income + expense)) *
+                      100
+                    ).toFixed(1);
+                    return `${label}: ฿${value.toLocaleString()} (${percentage}%)`;
+                  },
+                },
+              },
+            },
+          },
+        });
+      }
+
+      // Generate Report
+      function generateReport() {
+        const startDate = document.getElementById("startDate").value;
+        const endDate = document.getElementById("endDate").value;
+
+        if (!startDate || !endDate) {
+          showNotification(
+            "กรุณาเลือกช่วงวันที่",
+            "เลือกวันที่เริ่มต้นและสิ้นสุด",
+            "error"
+          );
+          return;
+        }
+
+        if (new Date(startDate) > new Date(endDate)) {
+          showNotification(
+            "วันที่ไม่ถูกต้อง",
+            "วันที่เริ่มต้นต้องมาก่อนวันที่สิ้นสุด",
+            "error"
+          );
+          return;
+        }
+
+        const filteredTransactions = transactions.filter((t) => {
+          return t.date >= startDate && t.date <= endDate;
+        });
+
+        const income = filteredTransactions
+          .filter((t) => t.type === "income")
+          .reduce((sum, t) => sum + t.amount, 0);
+        const expense = filteredTransactions
+          .filter((t) => t.type === "expense")
+          .reduce((sum, t) => sum + t.amount, 0);
+        const balance = income - expense;
+
+        // Update report summary
+        const reportSummary = document.getElementById("reportSummary");
+        reportSummary.innerHTML = `
+                <div class="grid grid-cols-1 gap-4">
+                    <div class="flex justify-between items-center p-4 bg-green-50 rounded-lg">
+                        <div class="flex items-center">
+                            <i class="fas fa-arrow-up text-green-600 mr-3"></i>
+                            <span class="text-green-700 font-semibold">รายรับรวม</span>
+                        </div>
+                        <span class="text-green-600 font-bold text-xl">฿${income.toLocaleString()}</span>
+                    </div>
+                    <div class="flex justify-between items-center p-4 bg-red-50 rounded-lg">
+                        <div class="flex items-center">
+                            <i class="fas fa-arrow-down text-red-600 mr-3"></i>
+                            <span class="text-red-700 font-semibold">รายจ่ายรวม</span>
+                        </div>
+                        <span class="text-red-600 font-bold text-xl">฿${expense.toLocaleString()}</span>
+                    </div>
+                    <div class="flex justify-between items-center p-4 ${
+                      balance >= 0 ? "bg-blue-50" : "bg-red-50"
+                    } rounded-lg">
+                        <div class="flex items-center">
+                            <i class="fas fa-balance-scale ${
+                              balance >= 0 ? "text-blue-600" : "text-red-600"
+                            } mr-3"></i>
+                            <span class="${
+                              balance >= 0 ? "text-blue-700" : "text-red-700"
+                            } font-semibold">ยอดคงเหลือ</span>
+                        </div>
+                        <span class="${
+                          balance >= 0 ? "text-blue-600" : "text-red-600"
+                        } font-bold text-xl">฿${balance.toLocaleString()}</span>
+                    </div>
+                </div>
+                <div class="text-center text-gray-600 text-sm mt-4 p-3 bg-gray-50 rounded-lg">
+                    <i class="fas fa-calendar-alt mr-2"></i>
+                    ช่วงวันที่: ${new Date(startDate).toLocaleDateString(
+                      "th-TH"
+                    )} - ${new Date(endDate).toLocaleDateString("th-TH")}
+                    <br>
+                    <span class="text-xs text-gray-500 mt-1 inline-block">รายการทั้งหมด: ${
+                      filteredTransactions.length
+                    } รายการ</span>
+                </div>
+            `;
+
+        updateReportChart(filteredTransactions, startDate, endDate);
+        showNotification("สำเร็จ!", "สร้างรายงานเรียบร้อยแล้ว", "success");
+      }
+
+      // Update Report Chart
+      function updateReportChart(filteredTransactions, startDate, endDate) {
+        const ctx = document.getElementById("reportChart").getContext("2d");
+
+        if (reportChart) {
+          reportChart.destroy();
+        }
+
+        if (filteredTransactions.length === 0) {
+          ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+          ctx.font = "16px Kanit";
+          ctx.fillStyle = "#6b7280";
+          ctx.textAlign = "center";
+          ctx.fillText(
+            "ไม่มีข้อมูลในช่วงเวลาที่เลือก",
+            ctx.canvas.width / 2,
+            ctx.canvas.height / 2
+          );
+          return;
+        }
+
+        // Group transactions by date
+        const dailyData = {};
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+
+        // Initialize all dates in range with 0 values
+        for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+          const dateStr = d.toISOString().split("T")[0];
+          dailyData[dateStr] = { income: 0, expense: 0 };
+        }
+
+        // Fill in actual transaction data
+        filteredTransactions.forEach((t) => {
+          if (!dailyData[t.date]) {
+            dailyData[t.date] = { income: 0, expense: 0 };
+          }
+          dailyData[t.date][t.type] += t.amount;
+        });
+
+        const dates = Object.keys(dailyData).sort();
+        const incomeData = dates.map((date) => dailyData[date].income);
+        const expenseData = dates.map((date) => dailyData[date].expense);
+
+        reportChart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: dates.map((date) => {
+              const d = new Date(date);
+              return d.toLocaleDateString("th-TH", {
+                month: "short",
+                day: "numeric",
+              });
+            }),
+            datasets: [
+              {
+                label: "รายรับ",
+                data: incomeData,
+                backgroundColor: "#10b981",
+                borderRadius: 4,
+              },
+              {
+                label: "รายจ่าย",
+                data: expenseData,
+                backgroundColor: "#ef4444",
+                borderRadius: 4,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: "top",
+                labels: {
+                  padding: 20,
+                  usePointStyle: true,
+                  font: {
+                    family: "Kanit",
+                    size: 12,
+                  },
+                },
+              },
+              tooltip: {
+                callbacks: {
+                  label: function (context) {
+                    const label = context.dataset.label || "";
+                    const value = context.parsed.y || 0;
+                    return `${label}: ฿${value.toLocaleString()}`;
+                  },
+                },
+              },
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: {
+                  callback: function (value) {
+                    return "฿" + value.toLocaleString();
+                  },
+                },
+              },
+              x: {
+                ticks: {
+                  maxTicksLimit: 10,
+                  font: {
+                    size: 10,
+                  },
+                },
+              },
+            },
+          },
+        });
+      }
+
+      // Notification System
+      function showNotification(title, message, type = "success") {
+        const notification = document.getElementById("notification");
+        const titleElement = document.getElementById("notificationTitle");
+        const messageElement = document.getElementById("notificationMessage");
+
+        titleElement.textContent = title;
+        messageElement.textContent = message;
+
+        // Update notification style based on type
+        const notificationContent = notification.querySelector("div");
+        if (type === "error") {
+          notificationContent.className =
+            "bg-white rounded-lg shadow-lg p-4 border-l-4 border-red-500";
+          notificationContent.querySelector("i").className =
+            "fas fa-exclamation-circle text-red-500 mr-3";
+        } else {
+          notificationContent.className =
+            "bg-white rounded-lg shadow-lg p-4 border-l-4 border-green-500";
+          notificationContent.querySelector("i").className =
+            "fas fa-check-circle text-green-500 mr-3";
+        }
+
+        notification.classList.add("show");
+
+        setTimeout(() => {
+          hideNotification();
+        }, 5000);
+      }
+
+      function hideNotification() {
+        document.getElementById("notification").classList.remove("show");
+      }
+
+      // Initialize charts when page loads
+      window.addEventListener("load", function () {
+        updatePieChart(0, 0);
+      });
+
+      // Handle window resize for charts
+      window.addEventListener("resize", function () {
+        if (pieChart) {
+          setTimeout(() => pieChart.resize(), 100);
+        }
+        if (reportChart) {
+          setTimeout(() => reportChart.resize(), 100);
+        }
+      });
+
+      // Close modal when clicking outside
+      document
+        .getElementById("editModal")
+        .addEventListener("click", function (e) {
+          if (e.target === this) {
+            closeEditModal();
+          }
+        });
+
+      // Close modal with Escape key
+      document.addEventListener("keydown", function (e) {
+        if (
+          e.key === "Escape" &&
+          !document.getElementById("editModal").classList.contains("hidden")
+        ) {
+          closeEditModal();
+        }
+      });
+    </script>
+  </body>
+</html>
